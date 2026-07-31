@@ -28,26 +28,34 @@ class PNJunctionTrainer(BaseTrainer):
         self.models_dir = os.path.join(self.results_dir, "models")
         self.plots_dir = os.path.join(self.results_dir, "plots")
         self.metrics_dir = os.path.join(self.results_dir, "metrics")
-        
+
+        #use same set of boundary points for all epochs
+        self.x_bc = self.data_generator.generate_boundary_points().to(self.device)
+
         for dir_path in [self.data_dir, self.results_dir, self.models_dir, self.plots_dir, self.metrics_dir]:
             os.makedirs(dir_path, exist_ok=True)
+        
 
     def compute_loss(self, x, t=None, u_true=None):
 
         u_pred = self.model(x)
         pde_loss = self.equation.compute_pde_loss(x, u_pred)
 
-        x_bc = self.data_generator.generate_boundary_points().to(self.device)
+        #x_bc = self.data_generator.generate_boundary_points().to(self.device)
+        x_bc = self.x_bc
+        #print(x_bc[:5])
+        #print(x_bc[-5:])
         u_bc = self.model(x_bc)
 
         bc_loss = self.equation.compute_bc_loss(x_bc, u_bc)
 
-        #print("bc loss: ", bc_loss)
-        #print("pde loss: ", pde_loss)
+
         electron_loss = self.equation.compute_electron_loss(x, u_pred)
         hole_loss = self.equation.compute_hole_loss(x, u_pred)
 
-        return pde_loss + bc_loss + electron_loss + hole_loss
+        total_loss = pde_loss + bc_loss + electron_loss + hole_loss
+
+        return total_loss, pde_loss, bc_loss, electron_loss, hole_loss
 
     def train(self, epochs=1000, lr=0.001, batch_size=32):
         """Train the model."""
@@ -69,15 +77,21 @@ class PNJunctionTrainer(BaseTrainer):
             x = self.data_generator.generate_collocation_points().to(self.device)
             x.requires_grad_(True)
 
-            loss = self.compute_loss(x)
+            loss, pde_loss, bc_loss, electron_loss, hole_loss = self.compute_loss(x)
 
             loss.backward()
 
             self.optimizer.step()
+            if epoch % 50 == 0:
+                self.loss_history.append(loss.item())
 
             if epoch % 100 == 0:
-                print(f"Epoch {epoch}: Loss = {loss.item():.6f}")
-                self.loss_history.append(loss.item())
+                print(f"Epoch {epoch}")
+                print(f"Total:{loss.item():.6f}")
+                print(f"Poisson:{pde_loss.item():.6f}")
+                print(f"Boundary:{bc_loss.item():.6f}")
+                print(f"Electron:{electron_loss.item():.12e}")
+                print(f"Hole:{hole_loss.item():.12e}")
         
         self.save_model()
         
@@ -118,7 +132,8 @@ class PNJunctionTrainer(BaseTrainer):
         plt.close()
 
     def _plot_solution(self):
-        x = torch.linspace(-1,1,200).view(-1,1).to(self.device)
+        print("generating PN solution plot")
+        x = torch.linspace(0,self.equation.L,200).view(-1,1).to(self.device)
 
         with torch.no_grad():
             pred = self.model.predict(x)

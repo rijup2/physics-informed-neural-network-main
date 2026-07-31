@@ -7,9 +7,12 @@ class PNJunctionEquation(BaseEquation):
         super().__init__()
         #permitivity
         self.epsilon = epsilon
-        #self.q = 1.602E-19
+        self.q = 1.602E-19
+        self.L = 1e-6
         self.mu_n = 1350 
-        self.D_n = 35
+        self.mu_p = 480
+        self.D_n = 35       
+        self.D_p = 12  
 
     def compute_pde_loss(self, x, u):
 
@@ -34,6 +37,12 @@ class PNJunctionEquation(BaseEquation):
         #non-dimensionalized charge density
         rho = (p - n + ND - NA)
 
+        #print("rho min:", rho.min())
+        #print("rho max:", rho.max())
+
+        #x_norm = (x/self.L).requires_grad_(True)
+        
+
         phi_x = torch.autograd.grad(
             phi.sum(),
             x,
@@ -48,16 +57,31 @@ class PNJunctionEquation(BaseEquation):
         if phi_xx is None:
             phi_xx = torch.zeros_like(x, requires_grad=True)
 
+        #nondimensionalize phi_xx
+        phi_xx = phi_xx*self.L**2
         residual = phi_xx + rho
-        loss = torch.mean(residual**2)
+        #print("residual max:", residual.abs().max().item())
+        #print("residual mean:", residual.abs().mean().item())
+        loss = torch.mean((residual)**2)
         return loss
         
 
     def compute_bc_loss(self, x, u):
         #based on heat_equation.py
+        L = 1e-6
 
-        left = torch.abs(x + 1.0) < 1e-6
-        right = torch.abs(x - 1.0) < 1e-6
+        left = torch.abs(x - 0.0) < 1e-12
+        right = torch.abs(x - L) < 1e-12
+
+        #print("left points:", left.sum().item())
+        #print("right points:", right.sum().item())
+        bc = pn_boundary_condition(x)
+        #print(bc)
+
+        #print("x min:", x.min().item())
+        #print("x max:", x.max().item())
+        #print("left:", left.sum().item())
+        #print("right:", right.sum().item())     
 
         phi = u[:, 0:1]
         n   = u[:, 1:2]
@@ -65,7 +89,6 @@ class PNJunctionEquation(BaseEquation):
 
         loss = torch.tensor(0.0, device=x.device)
 
-        bc = pn_boundary_condition(x)
         if left.any():
             loss += torch.mean((phi[left] - bc["phi_left"])**2)
             loss += torch.mean((n[left]  - bc["n_left"])**2)
@@ -92,10 +115,12 @@ class PNJunctionEquation(BaseEquation):
         if phi_x is None:
                     phi_x = torch.zeros_like(x, requires_grad=True)
         E = -phi_x
-        Jn = self.q * self.mu_n * n * E + self.q * self.D_n * n_x
+        #Jn = self.q * self.mu_n * n * E + self.q * self.D_n * n_x
+        Jn = self.mu_n * n * E + self.D_n * n_x
         Jn_x = torch.autograd.grad(Jn.sum(), x, create_graph=True)[0]
-        return torch.mean(Jn_x**2)     
 
+        #non_dimensionalize
+        return torch.mean((Jn_x/1e25)**2)     
 
 
     def compute_hole_loss(self, x, u):
@@ -110,7 +135,8 @@ class PNJunctionEquation(BaseEquation):
         if phi_x is None:
             phi_x = torch.zeros_like(x, requires_grad=True)
         E = -phi_x
-        Jp = self.q * self.mu_n * p * E + self.q * self.D_n * p_x
+        #Jp = self.q * self.mu_p * p * E - self.q * self.D_p * p_x
+        Jp = self.mu_p * p * E - self.D_p * p_x
         Jp_x = torch.autograd.grad(Jp.sum(), x, create_graph=True)[0]
 
-        return torch.mean(Jp_x**2)
+        return torch.mean((Jp_x/1e25)**2)
