@@ -1,5 +1,6 @@
 import numpy as np
 import os
+import torch
 
 class SHMDataGenerator:
     """Data generator for Simple Harmonic Motion."""
@@ -27,7 +28,11 @@ class SHMDataGenerator:
         Returns:
             numpy.ndarray: Array of time points
         """
-        return np.linspace(self.t_min, self.t_max, n_points)
+        torch.rand(n_points, 1) * (self.t_max - self.t_min) + self.t_min
+
+    def generate_collocation_points(self, n_points=1000):
+        t = self.generate_time_points(n_points)
+        return t.requires_grad_(True)
     
     def generate_exact_solution(self, t):
         """

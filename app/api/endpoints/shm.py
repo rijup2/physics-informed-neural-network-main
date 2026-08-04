@@ -25,7 +25,7 @@ async def train_shm(request: SHMTrainRequest):
     """Train the SHM PINN model."""
     try:
         trainer = SHMTrainer(omega=request.omega)
-        final_loss = trainer.train(epochs=request.epochs, lr=request.learning_rate)
+        final_loss, training_time = trainer.train(epochs=request.epochs, lr=request.learning_rate)
         return {"message": "Training completed successfully"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

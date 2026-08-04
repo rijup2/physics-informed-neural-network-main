@@ -8,7 +8,7 @@ class BaseEquation:
     def __init__(self):
         pass
 
-    def pde_residual(self, x, t, u, u_x, u_xx, u_t):
+    def pde_residual(self, x, t, u, u_x, u_xx, u_t, u_tt):
         """
         Compute the PDE residual
         Args:
@@ -23,7 +23,7 @@ class BaseEquation:
         """
         raise NotImplementedError("Subclasses must implement pde_residual")
 
-    def compute_derivatives(self, x, t, u):
+    def compute_derivatives(self, points, u):
         """
         Compute necessary derivatives for the PDE
         Args:
@@ -35,21 +35,70 @@ class BaseEquation:
             u_xx: second spatial derivative
             u_t: temporal derivative
         """
-        # Enable gradient computation
-        x.requires_grad_(True)
-        t.requires_grad_(True)
-        
-        # Compute derivatives
-        u_x = torch.autograd.grad(u, x, grad_outputs=torch.ones_like(u),
-                                create_graph=True)[0]
-        u_xx = torch.autograd.grad(u_x, x, grad_outputs=torch.ones_like(u_x),
-                                 create_graph=True)[0]
-        u_t = torch.autograd.grad(u, t, grad_outputs=torch.ones_like(u),
-                                create_graph=True)[0]
-        
-        return u_x, u_xx, u_t
+        grad = torch.autograd.grad(
+            u.sum(),
+            points,
+            create_graph=True
+        )[0]
 
-    def compute_pde_loss(self, points, u):
+        u_x = grad[:, 0:1]
+        u_t = grad[:, 1:2]
+
+        grad2_x = torch.autograd.grad(
+            u_x.sum(),
+            points,
+            create_graph=True
+        )[0]
+
+        u_xx = grad2_x[:, 0:1]
+
+        grad_t = torch.autograd.grad(
+            u_t.sum(),
+            points,
+            create_graph=True
+        )[0]
+
+        u_tt = grad_t[:,1:2]
+
+        return u_x, u_xx, u_t, u_tt
+
+    def compute_spatial_derivatives(self, points, u):
+        grad_u = torch.autograd.grad(
+            u.sum(),
+            points,
+            create_graph=True
+        )[0]
+
+        u_x = grad_u[:,0:1]
+
+        grad2 = torch.autograd.grad(
+            u_x.sum(),
+            points,
+            create_graph=True
+        )[0]
+
+        u_xx = grad2[:,0:1]
+
+        return u_x, u_xx
+
+    def compute_time_derivatives(self, points, u):
+        grad_u = torch.autograd.grad(
+            u.sum(),
+            points,
+            create_graph=True
+        )[0]
+
+        u_t = grad_u
+
+        u_tt = torch.autograd.grad(
+            u_t.sum(),
+            points,
+            create_graph=True
+        )[0]
+
+        return u_t, u_tt
+
+    def compute_pde_loss(self, model, points):
         """
         Compute the PDE loss
         Args:
@@ -59,11 +108,14 @@ class BaseEquation:
             loss: PDE loss
         """
         # Split points into x and t
+        points = points.clone().detach().requires_grad_(True)
         x = points[:, 0:1]
         t = points[:, 1:2]
+
+        u = model(points)
         
         # Compute derivatives
-        u_x, u_xx, u_t = self.compute_derivatives(x, t, u)
+        u_x, u_xx, u_t = self.compute_derivatives(points, u)
         
         # Compute residual
         residual = self.pde_residual(x, t, u, u_x, u_xx, u_t)

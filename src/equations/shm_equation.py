@@ -63,7 +63,7 @@ class SHMEquation(BaseEquation):
         """
         return torch.cos(self.omega * t)
 
-    def compute_pde_loss(self, t, u):
+    def compute_pde_loss(self, model, points):
         """
         Compute the PDE loss for Simple Harmonic Motion.
         
@@ -75,19 +75,12 @@ class SHMEquation(BaseEquation):
             torch.Tensor: PDE loss
         """
         # Ensure tensors require gradients
-        t = t.clone().detach().requires_grad_(True)
-        u = u.clone().detach().requires_grad_(True)
+        points = points.clone().detach().requires_grad_(True)
+        #x = points[:, 0:1]
+        u = model(points)
         
         # Compute derivatives
-        u_t = torch.autograd.grad(u, t, grad_outputs=torch.ones_like(u),
-                                create_graph=True, allow_unused=True)[0]
-        if u_t is None:
-            u_t = torch.zeros_like(u)
-            
-        u_tt = torch.autograd.grad(u_t, t, grad_outputs=torch.ones_like(u_t),
-                                 create_graph=True, allow_unused=True)[0]
-        if u_tt is None:
-            u_tt = torch.zeros_like(u)
+        u_t, u_tt = self.compute_time_derivatives(points, u)
             
         # Compute residual
         residual = u_tt + self.omega**2 * u

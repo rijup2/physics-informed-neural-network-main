@@ -15,7 +15,7 @@ class WaveDataGenerator(BaseDataGenerator):
         """
         super().__init__(x_range, t_range, num_points)
 
-    def generate_collocation_points(self):
+    def generate_collocation_points(self, n_points=1000):
         """
         Generate collocation points for wave equation
         Returns:
@@ -35,7 +35,8 @@ class WaveDataGenerator(BaseDataGenerator):
         x = torch.cat([x, x_wave])
         t = torch.cat([t, t_wave])
         
-        return x.requires_grad_(True), t.requires_grad_(True)
+        points = torch.cat([x, t], dim=1)
+        return points.requires_grad_(True)
 
     def generate_initial_condition(self, num_points=100):
         """

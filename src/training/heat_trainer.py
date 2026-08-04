@@ -8,17 +8,18 @@ from src.data.generators.heat_data import HeatDataGenerator
 from src.data.initial_conditions.ic_heat import heat_initial_condition
 from src.data.boundary_conditions.bc_heat import heat_boundary_condition
 import time
+from src.training.trainer import BaseTrainer
 
-class HeatTrainer:
+class HeatTrainer(BaseTrainer):
     def __init__(self, alpha=0.1):
         """Initialize the Heat equation trainer."""
+        super().__init__(
+                    model=HeatPINN(),
+                    equation=HeatEquation(alpha=alpha),
+                    data_generator=HeatDataGenerator()
+                )
+        
         self.alpha = alpha
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        self.model = HeatPINN().to(self.device)
-        self.equation = HeatEquation(alpha=alpha)
-        self.data_generator = HeatDataGenerator()
-        self.optimizer = None  # Will be initialized in train method
-        self.loss_history = []
         self.log_progress = None  # Custom logging function
         
         # Create necessary directories
@@ -31,52 +32,18 @@ class HeatTrainer:
         for dir_path in [self.data_dir, self.results_dir, self.models_dir, self.plots_dir, self.metrics_dir]:
             os.makedirs(dir_path, exist_ok=True)
 
+
     def train(self, epochs=1000, lr=0.001, batch_size=32):
         """Train the model."""
-        start_time = time.time()
+        #start_time = time.time()
         
         # Initialize optimizer with the provided learning rate
-        self.optimizer = torch.optim.Adam(self.model.parameters(), lr=lr)
+        #self.optimizer = torch.optim.Adam(self.model.parameters(), lr=lr)
+
+        final_loss, training_time = super().train(epochs)
         
-        # Generate training data and ensure it requires gradients
-        x = torch.linspace(0, 1, batch_size, requires_grad=True).reshape(-1, 1).to(self.device)
-        t = torch.linspace(0, 1, batch_size, requires_grad=True).reshape(-1, 1).to(self.device)
-        
-        # Save generated data
-        torch.save(x, os.path.join(self.data_dir, "x.pt"))
-        torch.save(t, os.path.join(self.data_dir, "t.pt"))
-        
-        for epoch in range(epochs):
-            self.optimizer.zero_grad()
-            
-            # Forward pass
-            points = torch.cat([x, t], dim=1)
-            u_pred = self.model(points)
-            
-            # Calculate losses
-            pde_loss = self.equation.compute_pde_loss(points, u_pred)
-            bc_loss = self.equation.compute_bc_loss(points, u_pred)
-            ic_loss = self.equation.compute_ic_loss(points, u_pred)
-            
-            # Total loss
-            loss = pde_loss + bc_loss + ic_loss
-            
-            # Backward pass and optimization
-            loss.backward()
-            self.optimizer.step()
-            
-            # Log progress
-            if epoch % 100 == 0:
-                print(f"Epoch {epoch}: Loss = {loss.item():.6f}")
-                self.loss_history.append(loss.item())
-        
-        # Save the trained model and data
         self.save_model()
-        
-        training_time = time.time() - start_time
-        final_loss = float(loss.item())
-        training_time = float(training_time)
-        
+                
         return final_loss, training_time
 
     def save_model(self):
@@ -93,12 +60,12 @@ class HeatTrainer:
         np.save(loss_path, np.array(self.loss_history))
         
         # Save training data
-        data_path = os.path.join(self.data_dir, "training_data.pt")
-        torch.save({
-            'x': torch.load(os.path.join(self.data_dir, "x.pt")),
-            't': torch.load(os.path.join(self.data_dir, "t.pt")),
-            'loss_history': self.loss_history
-        }, data_path)
+        #data_path = os.path.join(self.data_dir, "training_data.pt")
+        #torch.save({
+        #    'x': torch.load(os.path.join(self.data_dir, "x.pt")),
+        #    't': torch.load(os.path.join(self.data_dir, "t.pt")),
+        #    'loss_history': self.loss_history
+        #}, data_path)
         
         # Generate and save plots
         self._plot_loss_curve()

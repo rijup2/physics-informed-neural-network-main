@@ -6,7 +6,7 @@ class PNDataGenerator:
         self.x_range = x_range
         self.num_points = num_points
 
-    def generate_collocation_points(self):
+    def generate_collocation_points(self, n_points=1000):
         #based on wave_data.py
         x = (
             torch.rand(self.num_points, 1)

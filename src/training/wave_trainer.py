@@ -9,6 +9,7 @@ from src.equations.wave_equation import WaveEquation
 from src.data.generators.wave_data import WaveDataGenerator
 from src.data.initial_conditions.ic_wave import wave_initial_condition
 from src.data.boundary_conditions.bc_wave import wave_boundary_condition
+from src.training.trainer import BaseTrainer
 
 class WaveTrainer(BaseTrainer):
     """
@@ -16,13 +17,12 @@ class WaveTrainer(BaseTrainer):
     """
     def __init__(self):
         """Initialize the Wave equation trainer."""
-        self.model = WavePINN()
-        self.equation = WaveEquation()
-        self.data_generator = WaveDataGenerator()
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        self.model.to(self.device)
-        self.optimizer = None  # Will be initialized in train method
-        self.loss_history = []
+        super().__init__(
+                            model=WavePINN(),
+                            equation=WaveEquation(),
+                            data_generator=WaveDataGenerator()
+                        )
+                
         self.log_progress = None  # Custom logging function
         
         # Create necessary directories
@@ -37,51 +37,13 @@ class WaveTrainer(BaseTrainer):
 
     def train(self, epochs=1000, lr=0.001, batch_size=32):
         """Train the model."""
-        start_time = time.time()
         
-        # Initialize optimizer with the provided learning rate
-        self.optimizer = torch.optim.Adam(self.model.parameters(), lr=lr)
-        
-        # Generate training data and ensure it requires gradients
-        x = torch.linspace(0, 1, batch_size, requires_grad=True).reshape(-1, 1).to(self.device)
-        t = torch.linspace(0, 1, batch_size, requires_grad=True).reshape(-1, 1).to(self.device)
-        
-        # Save generated data
-        torch.save(x, os.path.join(self.data_dir, "x.pt"))
-        torch.save(t, os.path.join(self.data_dir, "t.pt"))
-        
-        for epoch in range(epochs):
-            self.optimizer.zero_grad()
-            
-            # Forward pass
-            points = torch.cat([x, t], dim=1)
-            u_pred = self.model(points)
-            
-            # Calculate losses
-            pde_loss = self.equation.compute_pde_loss(points, u_pred)
-            bc_loss = self.equation.compute_bc_loss(points, u_pred)
-            ic_loss = self.equation.compute_ic_loss(points, u_pred)
-            
-            # Total loss
-            loss = pde_loss + bc_loss + ic_loss
-            
-            # Backward pass and optimization
-            loss.backward()
-            self.optimizer.step()
-            
-            # Log progress
-            if epoch % 100 == 0:
-                print(f"Epoch {epoch}: Loss = {loss.item():.6f}")
-                self.loss_history.append(loss.item())
-        
-        # Save the trained model and data
+        final_loss, training_time = super().train(epochs)
+                
         self.save_model()
-        
-        training_time = time.time() - start_time
-        final_loss = float(loss.item())
-        training_time = float(training_time)
-        
+                        
         return final_loss, training_time
+        
 
     def save_model(self):
         # Ensure directory exists
@@ -97,12 +59,12 @@ class WaveTrainer(BaseTrainer):
         np.save(loss_path, np.array(self.loss_history))
         
         # Save training data
-        data_path = os.path.join(self.data_dir, "training_data.pt")
-        torch.save({
-            'x': torch.load(os.path.join(self.data_dir, "x.pt")),
-            't': torch.load(os.path.join(self.data_dir, "t.pt")),
-            'loss_history': self.loss_history
-        }, data_path)
+        #data_path = os.path.join(self.data_dir, "training_data.pt")
+        #torch.save({
+        #    'x': torch.load(os.path.join(self.data_dir, "x.pt")),
+        #    't': torch.load(os.path.join(self.data_dir, "t.pt")),
+        #    'loss_history': self.loss_history
+        #}, data_path)
         
         # Generate and save plots
         self._plot_loss_curve()

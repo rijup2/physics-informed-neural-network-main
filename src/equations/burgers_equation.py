@@ -15,7 +15,7 @@ class BurgersEquation(BaseEquation):
         super().__init__()
         self.nu = nu
 
-    def pde_residual(self, x, t, u, u_x, u_xx, u_t):
+    def pde_residual(self, u, u_x, u_xx, u_t):
         """
         Compute Burgers' equation residual
         Args:
@@ -31,7 +31,7 @@ class BurgersEquation(BaseEquation):
         # Burgers' equation: u_t + u*u_x - nu*u_xx = 0
         return u_t + u*u_x - self.nu*u_xx
 
-    def compute_pde_loss(self, x, t, u):
+    def compute_pde_loss(self, model, points):
         """
         Compute the PDE loss for Burgers' equation.
         
@@ -44,24 +44,13 @@ class BurgersEquation(BaseEquation):
             torch.Tensor: PDE loss
         """
         # Ensure x and t require gradients
-        x = x.clone().detach().requires_grad_(True)
-        t = t.clone().detach().requires_grad_(True)
-        u = u.clone().detach().requires_grad_(True)
-        
-        # Compute derivatives with allow_unused=True
-        u_x = torch.autograd.grad(u, x, grad_outputs=torch.ones_like(u), create_graph=True, allow_unused=True)[0]
-        if u_x is None:
-            u_x = torch.zeros_like(x)
-            
-        u_xx = torch.autograd.grad(u_x, x, grad_outputs=torch.ones_like(u_x), create_graph=True, allow_unused=True)[0]
-        if u_xx is None:
-            u_xx = torch.zeros_like(x)
-            
-        u_t = torch.autograd.grad(u, t, grad_outputs=torch.ones_like(u), create_graph=True, allow_unused=True)[0]
-        if u_t is None:
-            u_t = torch.zeros_like(t)
-        
+        points = points.clone().detach().requires_grad_(True)
+        u = model(points)
+
+        #base equation
+        u_x, u_xx, u_t, u_tt = self.compute_derivatives(points, u)
+       
         # Burgers' equation: u_t + u*u_x = ν*u_xx
-        pde_residual = u_t + u * u_x - self.nu * u_xx
+        pde_residual = self.pde_residual(u, u_x, u_xx, u_t)
         
         return torch.mean(pde_residual ** 2)

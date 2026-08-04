@@ -60,9 +60,9 @@ async def batch_train(request: BatchTrainRequest):
             
             # Train the model
             final_loss, training_time = trainer.train(
-                epochs=request.config.epochs,
-                lr=request.config.learning_rate,
-                batch_size=request.config.batch_size
+                epochs=request.config["epochs"],
+                lr=request.config["learning_rate"],
+                batch_size=request.config["batch_size"]
             )
             
             log_training_complete(equation, final_loss, training_time)

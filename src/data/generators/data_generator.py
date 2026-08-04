@@ -19,7 +19,7 @@ class BaseDataGenerator(ABC):
         self.num_points = num_points
 
     @abstractmethod
-    def generate_collocation_points(self):
+    def generate_collocation_points(self, n_points=1000):
         """
         Generate collocation points for training
         Returns:

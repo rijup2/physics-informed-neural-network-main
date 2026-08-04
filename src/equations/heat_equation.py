@@ -1,14 +1,15 @@
 import torch
+from .base_equation import BaseEquation
 
-class HeatEquation:
+class HeatEquation(BaseEquation):
     def __init__(self, alpha=1.0):
         self.alpha = alpha  # Thermal diffusivity
 
-    def pde_residual(self, x, t, u, u_x, u_xx, u_t):
+    def pde_residual(self, u_xx, u_t):
         # Heat equation: u_t = alpha * u_xx
         return u_t - self.alpha * u_xx
         
-    def compute_pde_loss(self, points, u):
+    def compute_pde_loss(self, model, points):
         """
         Compute the PDE loss for the Heat equation.
         
@@ -19,29 +20,16 @@ class HeatEquation:
         Returns:
             torch.Tensor: PDE loss
         """
+        
         # Ensure points require gradients and are detached from previous computation
         points = points.clone().detach().requires_grad_(True)
-        x = points[:, 0:1]
-        t = points[:, 1:2]
-        
-        # Ensure u is part of the computation graph
-        u = u.clone().detach().requires_grad_(True)
-        
-        # Compute derivatives with allow_unused=True
-        u_x = torch.autograd.grad(u.sum(), x, create_graph=True, allow_unused=True)[0]
-        if u_x is None:
-            u_x = torch.zeros_like(x, requires_grad=True)
-            
-        u_xx = torch.autograd.grad(u_x.sum(), x, create_graph=True, allow_unused=True)[0]
-        if u_xx is None:
-            u_xx = torch.zeros_like(x, requires_grad=True)
-            
-        u_t = torch.autograd.grad(u.sum(), t, create_graph=True, allow_unused=True)[0]
-        if u_t is None:
-            u_t = torch.zeros_like(t, requires_grad=True)
-        
+        u = model(points)
+
+        #uses base equation
+        u_x, u_xx, u_t, u_tt = self.compute_derivatives(points, u)
+
         # Compute PDE residual
-        residual = self.pde_residual(x, t, u, u_x, u_xx, u_t)
+        residual = self.pde_residual(u_xx, u_t)
         
         return residual.pow(2).mean()
 
@@ -59,7 +47,6 @@ class HeatEquation:
             torch.Tensor: Boundary condition loss
         """
         x = points[:, 0:1]
-        t = points[:, 1:2]
         
         # Find points at boundaries (x=0 and x=1)
         left_boundary = torch.abs(x) < 1e-6

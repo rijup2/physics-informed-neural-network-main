@@ -9,17 +9,16 @@ from src.data.generators.pn_junction_data import PNDataGenerator
 from src.data.boundary_conditions.bc_pn_junction import pn_boundary_condition
 import time
 
+
 class PNJunctionTrainer(BaseTrainer):
 
     def __init__(self, epsilon=11.7*8.854e-14):
         """Initialize the PN equation trainer."""
-        self.model = PNPINN()
-        self.equation = PNJunctionEquation(epsilon)
-        self.data_generator = PNDataGenerator()
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        self.model.to(self.device)
-        self.optimizer = None 
-        self.loss_history = []
+        super().__init__(
+                            model=PNPINN(),
+                            equation=PNJunctionEquation(epsilon),
+                            data_generator=PNDataGenerator()
+                        )
         self.log_progress = None  # Custom logging function
         
         # Create necessary directories
@@ -38,17 +37,17 @@ class PNJunctionTrainer(BaseTrainer):
 
     def compute_loss(self, x, t=None, u_true=None):
 
+        points = self.data_generator.generate_collocation_points().to(self.device)
+        x = points[:, 0:1]
+        
         u_pred = self.model(x)
-        pde_loss = self.equation.compute_pde_loss(x, u_pred)
+        pde_loss = self.equation.compute_pde_loss(self.model, points)
 
-        #x_bc = self.data_generator.generate_boundary_points().to(self.device)
         x_bc = self.x_bc
-        #print(x_bc[:5])
-        #print(x_bc[-5:])
+
         u_bc = self.model(x_bc)
 
         bc_loss = self.equation.compute_bc_loss(x_bc, u_bc)
-
 
         electron_loss = self.equation.compute_electron_loss(x, u_pred)
         hole_loss = self.equation.compute_hole_loss(x, u_pred)
@@ -59,46 +58,10 @@ class PNJunctionTrainer(BaseTrainer):
 
     def train(self, epochs=1000, lr=0.001, batch_size=32):
         """Train the model."""
-        start_time = time.time()
-        
-        self.optimizer = torch.optim.Adam(self.model.parameters(), lr=lr)
-
-        self.data_generator.num_points = batch_size
-
-        x = self.data_generator.generate_collocation_points().to(self.device)
-        x.requires_grad_(True)
-        
-        torch.save(x, os.path.join(self.data_dir, "x.pt"))
-        
-        for epoch in range(epochs):
-
-            self.optimizer.zero_grad()
-
-            x = self.data_generator.generate_collocation_points().to(self.device)
-            x.requires_grad_(True)
-
-            loss, pde_loss, bc_loss, electron_loss, hole_loss = self.compute_loss(x)
-
-            loss.backward()
-
-            self.optimizer.step()
-            if epoch % 50 == 0:
-                self.loss_history.append(loss.item())
-
-            if epoch % 100 == 0:
-                print(f"Epoch {epoch}")
-                print(f"Total:{loss.item():.6f}")
-                print(f"Poisson:{pde_loss.item():.6f}")
-                print(f"Boundary:{bc_loss.item():.6f}")
-                print(f"Electron:{electron_loss.item():.12e}")
-                print(f"Hole:{hole_loss.item():.12e}")
+        final_loss, training_time = super().train(epochs)
         
         self.save_model()
-        
-        training_time = time.time() - start_time
-        final_loss = float(loss.item())
-        training_time = float(training_time)
-        
+                
         return final_loss, training_time
 
     def save_model(self):
@@ -111,11 +74,11 @@ class PNJunctionTrainer(BaseTrainer):
         loss_path = os.path.join(self.metrics_dir, "loss_history.npy")
         np.save(loss_path, np.array(self.loss_history))
         
-        data_path = os.path.join(self.data_dir, "training_data.pt")
-        torch.save({
-            'x': torch.load(os.path.join(self.data_dir, "x.pt")),
-            'loss_history': self.loss_history
-        }, data_path)
+        #data_path = os.path.join(self.data_dir, "training_data.pt")
+        #torch.save({
+        #    'x': torch.load(os.path.join(self.data_dir, "x.pt")),
+        #    'loss_history': self.loss_history
+        #}, data_path)
         
         self._plot_loss_curve()
         self._plot_solution()
@@ -135,19 +98,64 @@ class PNJunctionTrainer(BaseTrainer):
         print("generating PN solution plot")
         x = torch.linspace(0,self.equation.L,200).view(-1,1).to(self.device)
 
-        with torch.no_grad():
-            pred = self.model.predict(x)
+        #with torch.no_grad():
+        #    pred = self.model.predict(x)
+
+        x.requires_grad_(True)
+        pred = self.model.predict(x)
 
         phi = pred[:,0].cpu()
         n = pred[:,1].cpu()
         p = pred[:,2].cpu()
         x = x.cpu()
-        
+
+
+        #phi_c = pred[:,0:1].cpu()
+        #n_c = pred[:,1:2].cpu()
+        #p_c = pred[:,2:3].cpu()
+      
+        #rho = p_c - n_c
+
+        #NA = (x < self.equation.L/2).float()
+        #ND = (x >= self.equation.L/2).float()
+
+        #rho = rho + ND - NA
+
+
+        #plt.figure(figsize=(10,6))
+        #plt.plot(x.numpy(),rho.numpy(),label="Charge density")
+        #plt.axvline(self.equation.L/2, linestyle="--", color="gray", label="Junction")
+        #plt.xlabel("Position x")
+        #plt.ylabel("Charge density")
+        #plt.legend()
+        #plt.grid(True)
+
+        #plt.savefig(os.path.join(self.plots_dir, "charge_density.png"))
+        #plt.close()
+
+        phi = pred[:,0:1]
+
+        phi_x = torch.autograd.grad(
+        phi.sum(),
+        x,
+        create_graph=False
+        )[0]
+
+        E = -phi_x / self.equation.L
+
+        plt.figure(figsize=(10,6))
+        plt.plot(x.detach().cpu().numpy(), E.detach().cpu().numpy())
+        plt.xlabel("Position x")
+        plt.ylabel("Electric Field")
+        plt.grid(True)
+        plt.savefig(os.path.join(self.plots_dir, "electric_field.png"))
+        plt.close()
+
         plt.figure(figsize=(10,6))
 
-        plt.plot(x.numpy(), phi.numpy(), label="Potential")
-        plt.plot(x.numpy(), n.numpy(), label="Electrons")
-        plt.plot(x.numpy(), p.numpy(), label="Holes")
+        plt.plot(x.detach().cpu().numpy(), phi.detach().cpu().numpy(), label="Potential")
+        plt.plot(x.detach().cpu().numpy(), n.detach().cpu().numpy(), label="Electrons")
+        plt.plot(x.detach().cpu().numpy(), p.detach().cpu().numpy(), label="Holes")
 
         plt.xlabel("Position x")
         plt.ylabel("Value")

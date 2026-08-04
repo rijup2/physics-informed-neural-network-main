@@ -15,7 +15,7 @@ class WaveEquation(BaseEquation):
         super().__init__()
         self.c = c
 
-    def pde_residual(self, x, t, u, u_x, u_xx, u_t):
+    def pde_residual(self, u_xx, u_tt):
         """
         Compute wave equation residual
         Args:
@@ -29,12 +29,10 @@ class WaveEquation(BaseEquation):
             residual: PDE residual
         """
         # Wave equation: u_tt - c^2*u_xx = 0
-        # Note: u_tt needs to be computed separately as it's not provided in the base method
-        u_tt = torch.autograd.grad(u_t, t, grad_outputs=torch.ones_like(u_t),
-                                 create_graph=True)[0]
+        
         return u_tt - (self.c**2)*u_xx
 
-    def compute_pde_loss(self, x, t, u):
+    def compute_pde_loss(self, model, points):
         """
         Compute the PDE loss for the Wave equation.
         
@@ -47,28 +45,14 @@ class WaveEquation(BaseEquation):
             torch.Tensor: PDE loss
         """
         # Ensure x and t require gradients
-        x = x.clone().detach().requires_grad_(True)
-        t = t.clone().detach().requires_grad_(True)
-        u = u.clone().detach().requires_grad_(True)
+        points = points.clone().detach().requires_grad_(True)
+        u = model(points)
         
         # Compute derivatives with allow_unused=True
-        u_x = torch.autograd.grad(u, x, grad_outputs=torch.ones_like(u), create_graph=True, allow_unused=True)[0]
-        if u_x is None:
-            u_x = torch.zeros_like(x)
-            
-        u_xx = torch.autograd.grad(u_x, x, grad_outputs=torch.ones_like(u_x), create_graph=True, allow_unused=True)[0]
-        if u_xx is None:
-            u_xx = torch.zeros_like(x)
-            
-        u_t = torch.autograd.grad(u, t, grad_outputs=torch.ones_like(u), create_graph=True, allow_unused=True)[0]
-        if u_t is None:
-            u_t = torch.zeros_like(t)
-            
-        u_tt = torch.autograd.grad(u_t, t, grad_outputs=torch.ones_like(u_t), create_graph=True, allow_unused=True)[0]
-        if u_tt is None:
-            u_tt = torch.zeros_like(t)
+        #uses base equation
+        u_x, u_xx, u_t, u_tt = self.compute_derivatives(points, u)
         
         # Wave equation: u_tt = c^2 * u_xx
-        pde_residual = u_tt - (self.c ** 2) * u_xx
+        residual = self.pde_residual(u_xx, u_tt)
         
-        return torch.mean(pde_residual ** 2)
+        return torch.mean(residual ** 2)

@@ -1,9 +1,14 @@
 import pytest
 import torch
+
 from src.models.heat_pinn import HeatPINN
 from src.models.burgers_pinn import BurgersPINN
 from src.models.wave_pinn import WavePINN
 from src.models.shm_pinn import SHMPINN
+
+from src.equations.heat_equation import HeatEquation
+from src.data.generators.heat_data import HeatDataGenerator
+from src.training.heat_trainer import HeatTrainer
 
 def test_heat_pinn_forward():
     model = HeatPINN()

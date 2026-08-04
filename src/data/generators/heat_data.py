@@ -6,7 +6,10 @@ class HeatDataGenerator:
         self.t_range = t_range
         self.num_points = num_points
 
-    def generate_collocation_points(self):
+    def generate_collocation_points(self, n_points=1000):
         x = torch.rand(self.num_points, 1) * (self.x_range[1] - self.x_range[0]) + self.x_range[0]
         t = torch.rand(self.num_points, 1) * (self.t_range[1] - self.t_range[0]) + self.t_range[0]
-        return x.requires_grad_(True), t.requires_grad_(True)
+        #return x.requires_grad_(True), t.requires_grad_(True)
+        points = torch.cat([x, t], dim=1)
+
+        return points.requires_grad_(True)

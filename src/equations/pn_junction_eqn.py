@@ -14,14 +14,21 @@ class PNJunctionEquation(BaseEquation):
         self.D_n = 35       
         self.D_p = 12  
 
-    def compute_pde_loss(self, x, u):
+    def pde_residual(self, rho, phi_xx):
+            # Heat equation: u_t = alpha * u_xx
+            return rho + phi_xx
+
+    def compute_pde_loss(self, model, points):
+
+        points = points.clone().detach().requires_grad_(True)
+        x = points[:, 0:1]
+
+        u = model(points)
 
         phi = u[:,0:1]
         n = u[:,1:2]
         p = u[:,2:3]
 
-        #donor concentration
-        #acceptor concentration
         NA = torch.where(
             x < self.L / 2,
         torch.ones_like(x),
@@ -33,56 +40,27 @@ class PNJunctionEquation(BaseEquation):
             torch.ones_like(x),
             torch.zeros_like(x)
         )
-        
         #non-dimensionalized charge density
         rho = (p - n + ND - NA)
 
-        #print("rho min:", rho.min())
-        #print("rho max:", rho.max())
-
-        #x_norm = (x/self.L).requires_grad_(True)
+        phi_x, phi_xx = self.compute_spatial_derivatives(points, phi)
         
+        residual = self.pde_residual(rho, phi_xx)
 
-        phi_x = torch.autograd.grad(
-            phi.sum(),
-            x,
-            create_graph=True
-        )[0]
-
-        #print(phi_x)
-        if phi_x is None:
-            phi_x = torch.zeros_like(x, requires_grad=True)
-            
-        phi_xx = torch.autograd.grad(phi_x.sum(), x, create_graph=True)[0]
-        if phi_xx is None:
-            phi_xx = torch.zeros_like(x, requires_grad=True)
-
-        #nondimensionalize phi_xx
-        phi_xx = phi_xx*self.L**2
-        residual = phi_xx + rho
-        #print("residual max:", residual.abs().max().item())
-        #print("residual mean:", residual.abs().mean().item())
         loss = torch.mean((residual)**2)
         return loss
         
 
-    def compute_bc_loss(self, x, u):
+    def compute_bc_loss(self, points, u):
         #based on heat_equation.py
         L = 1e-6
+        x = points[:,0:1]
 
         left = torch.abs(x - 0.0) < 1e-12
         right = torch.abs(x - L) < 1e-12
 
-        #print("left points:", left.sum().item())
-        #print("right points:", right.sum().item())
         bc = pn_boundary_condition(x)
-        #print(bc)
-
-        #print("x min:", x.min().item())
-        #print("x max:", x.max().item())
-        #print("left:", left.sum().item())
-        #print("right:", right.sum().item())     
-
+     
         phi = u[:, 0:1]
         n   = u[:, 1:2]
         p   = u[:, 2:3]
@@ -102,31 +80,38 @@ class PNJunctionEquation(BaseEquation):
         return loss
 
     def compute_electron_loss(self, x, u):
-        #placeholder
+        #electron concentration
         n = u[:,1:2]
 
+        #electron gradient 
+        #n.sum() is used because autograd wants scalar output
         n_x = torch.autograd.grad(
             n.sum(), x, create_graph=True
         )[0]
 
+        #potential
         phi = u[:,0:1]
+        #electric field
         phi_x = torch.autograd.grad(phi.sum(),x,create_graph=True)[0]
         
         if phi_x is None:
                     phi_x = torch.zeros_like(x, requires_grad=True)
         E = -phi_x
         #Jn = self.q * self.mu_n * n * E + self.q * self.D_n * n_x
+        #electron drift diffusion equation
         Jn = self.mu_n * n * E + self.D_n * n_x
+        #for equilibrium, this should equal 0
         Jn_x = torch.autograd.grad(Jn.sum(), x, create_graph=True)[0]
 
-        #non_dimensionalize
+        #if current is constant, then this value goes to 0
         return torch.mean((Jn_x/1e25)**2)     
 
 
     def compute_hole_loss(self, x, u):
-        #placeholder
+        #holes
         p = u[:,2:3]
-        
+
+        #hole gradient
         p_x = torch.autograd.grad(p.sum(), x, create_graph=True)[0]
         
         phi = u[:,0:1]
@@ -136,6 +121,7 @@ class PNJunctionEquation(BaseEquation):
             phi_x = torch.zeros_like(x, requires_grad=True)
         E = -phi_x
         #Jp = self.q * self.mu_p * p * E - self.q * self.D_p * p_x
+        #hole current
         Jp = self.mu_p * p * E - self.D_p * p_x
         Jp_x = torch.autograd.grad(Jp.sum(), x, create_graph=True)[0]
 
