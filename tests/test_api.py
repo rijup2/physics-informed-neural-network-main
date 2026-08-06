@@ -88,7 +88,7 @@ def test_wave_predict_endpoint():
 def test_shm_train_endpoint():
     response = client.post(
         "/shm/train",
-        json={"epochs": 1, "learning_rate": 0.001}
+        json={"epochs": 1, "learning_rate": 0.001, "omega": 1.0}
     )
     assert response.status_code == 200
     data = response.json()

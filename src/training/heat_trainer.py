@@ -36,8 +36,7 @@ class HeatTrainer(BaseTrainer):
     def train(self, epochs=1000, lr=0.001, batch_size=32):
         """Train the model."""
         #start_time = time.time()
-        
-        # Initialize optimizer with the provided learning rate
+
         #self.optimizer = torch.optim.Adam(self.model.parameters(), lr=lr)
 
         final_loss, training_time = super().train(epochs)

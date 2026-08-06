@@ -82,3 +82,4 @@ def test_shm_pinn_gradients():
     loss = output.sum()
     loss.backward()
     assert t.grad is not None
+

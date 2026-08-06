@@ -30,11 +30,12 @@ def objective(trial):
     trainer.train(epochs=1000)
     
     # Generate validation points
-    x_val = torch.linspace(0, 1, 100).reshape(-1, 1)
-    t_val = torch.linspace(0, 1, 100).reshape(-1, 1)
-    
-    # Evaluate model
-    _, loss = trainer.evaluate(x_val, t_val)
+    x_val = torch.linspace(-1, 1,100).reshape(-1, 1)
+    t_val = torch.linspace(0,1, 100).reshape(-1, 1)
+
+    points_val = torch.cat([x_val,t_val],dim=1)
+
+    _, loss = trainer.evaluate(points_val)
     
     return loss.item()
 

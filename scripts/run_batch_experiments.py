@@ -47,7 +47,9 @@ def run_experiment(equation_type, config, experiment_id):
                            100).reshape(-1, 1)
     
     # Evaluate model
-    u_pred, loss = trainer.evaluate(x_test, t_test)
+    points_test = torch.cat([x_test, t_test], dim=1)
+
+    u_pred, loss = trainer.evaluate(points_test)
     
     # Save results
     results = {

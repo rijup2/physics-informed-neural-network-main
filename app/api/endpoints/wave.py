@@ -57,8 +57,8 @@ async def train_wave(request: TrainRequest):
             log_training_progress("Wave", epoch, loss)
         trainer.log_progress = log_progress
         
-        final_loss = trainer.train(epochs=request.epochs, lr=request.learning_rate)
-        training_time = time.time() - start_time
+        final_loss, training_time = trainer.train(epochs=request.epochs, lr=request.learning_rate)
+        #training_time = time.time() - start_time
         
         # Log training completion
         log_training_complete("Wave", final_loss, training_time)

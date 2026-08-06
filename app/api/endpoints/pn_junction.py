@@ -4,6 +4,7 @@ from src.training.pn_junction_trainer import PNJunctionTrainer
 from src.models.pn_junction_pinn import PNPINN
 from app.schemas.pn_junction import PNPredictRequest, PNPredictResponse, PNTrainRequest
 from src.utils.config_parser import load_config
+import traceback
 from src.utils.logger import (
     log_api_request,
     log_api_response,
@@ -19,7 +20,7 @@ import time
 router = APIRouter()
 
 # Load default configuration
-CONFIG_PATH = "configs/equations/pn_junction.yaml"
+CONFIG_PATH = "configs/equations/pn_junction_equation.yaml"
 default_config = load_config(CONFIG_PATH)
 
 class TrainResponse(BaseModel):
@@ -48,6 +49,8 @@ async def train_pn_junction(request: PNTrainRequest):
     try:
         # Load and update configuration
         config = load_config(CONFIG_PATH)
+        print("PN CONFIG PATH:", CONFIG_PATH)
+        print("PN CONFIG:", config)
         config["training"]["epochs"] = request.epochs
         config["training"]["learning_rate"] = request.learning_rate
         
@@ -84,6 +87,7 @@ async def train_pn_junction(request: PNTrainRequest):
         raise HTTPException(status_code=500, detail=error)
     except Exception as e:
         log_api_error(endpoint, e, 500)
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.post("/predict", response_model=PNPredictResponse)
@@ -122,11 +126,19 @@ async def predict_pn_junction(request: PNPredictRequest):
         prediction_list = prediction.squeeze().tolist()
         if not isinstance(prediction_list, list):
             prediction_list = [prediction_list]
-            
-        response = PNPredictResponse(prediction=prediction_list)
+
+        with torch.no_grad():
+            prediction = model(x)
+
+        phi = prediction[:,0].tolist()
+        n = prediction[:,1].tolist()
+        p = prediction[:, 2].tolist()
+        
+        response = PNPredictResponse(phi=phi,n=n,p=p)
         log_api_response(endpoint, response.dict(), 200)
         return response
         
     except Exception as e:
         log_api_error(endpoint, e, 500)
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))

@@ -3,8 +3,12 @@ __pycache__/
 *.pyo
 *.pyd
 .Python
+ml_env/
 env/
 venv/
+results/
+*.pth
+*.pt
 *.egg-info/
 *.egg
 dist/
@@ -12,3 +16,4 @@ build/
 *.log
 *.DS_Store
 setup_project.sh
+temp_config.yaml

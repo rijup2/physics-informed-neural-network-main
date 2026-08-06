@@ -5,6 +5,6 @@ class HeatEvaluator:
     def __init__(self, model: HeatPINN):
         self.model = model
 
-    def evaluate(self, x, t):
+    def evaluate(self, points):
         with torch.no_grad():
-            return self.model.predict(x, t)
+            return self.model.predict(points)

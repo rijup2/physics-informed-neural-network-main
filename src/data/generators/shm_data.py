@@ -28,7 +28,7 @@ class SHMDataGenerator:
         Returns:
             numpy.ndarray: Array of time points
         """
-        torch.rand(n_points, 1) * (self.t_max - self.t_min) + self.t_min
+        return torch.rand(n_points, 1) * (self.t_max - self.t_min) + self.t_min
 
     def generate_collocation_points(self, n_points=1000):
         t = self.generate_time_points(n_points)

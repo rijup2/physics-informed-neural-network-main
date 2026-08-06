@@ -83,6 +83,7 @@ class BaseTrainer(ABC):
             
             # Compute loss and update model
             loss = self.compute_loss(points)
+            #print(type(loss), loss)
             loss.backward()
             self.optimizer.step()
             
@@ -97,7 +98,7 @@ class BaseTrainer(ABC):
                 
         return final_loss, training_time
 
-    def evaluate(self, x, t, u_true=None):
+    def evaluate(self, points):
         """
         Evaluate the model on given points
         Args:
@@ -110,10 +111,10 @@ class BaseTrainer(ABC):
         """
         self.model.eval()
         with torch.no_grad():
-            x = x.to(self.device)
-            t = t.to(self.device)
-            u_pred = self.model.predict(x, t)
-            loss = self.compute_loss(x, t, u_true) if u_true is not None else None
+            points = points.to(self.device)
+            u_pred = self.model.predict(points)
+
+        loss = self.compute_loss(points) 
         return u_pred, loss
 
 class Trainer:

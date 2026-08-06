@@ -161,7 +161,7 @@ class WaveTrainer(BaseTrainer):
         # Convert back to torch tensor
         return torch.tensor(u_exact, dtype=torch.float32)
 
-    def compute_loss(self, x, t, u_true=None):
+    def compute_loss(self, points, u_true=None):
         """
         Compute total loss including PDE loss and boundary/initial conditions
         Args:
@@ -171,9 +171,11 @@ class WaveTrainer(BaseTrainer):
         Returns:
             loss: total loss
         """
+        points.requires_grad_(True)
+
         # Enable gradient computation
-        x.requires_grad_(True)
-        t.requires_grad_(True)
+        x = points[:, 0:1]
+        t = points[:, 1:2]
         
         # Get prediction
         u = self.model.predict(x, t)
@@ -181,10 +183,11 @@ class WaveTrainer(BaseTrainer):
         # Compute derivatives
         u_x = torch.autograd.grad(u.sum(), x, create_graph=True)[0]
         u_xx = torch.autograd.grad(u_x.sum(), x, create_graph=True)[0]
+        u_t = torch.autograd.grad(u.sum(), t, create_graph=True)[0]
         u_tt = torch.autograd.grad(torch.autograd.grad(u.sum(), t, create_graph=True)[0].sum(), t, create_graph=True)[0]
         
         # Compute PDE loss
-        pde_loss = self.equation.pde_residual(x, t, u, u_x, u_xx, u_tt)
+        pde_loss = self.equation.pde_residual(x, t, u, u_x, u_xx, u_t, u_tt)
         pde_loss = torch.mean(pde_loss**2)
         
         # Compute initial condition loss

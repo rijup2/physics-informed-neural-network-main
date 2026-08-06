@@ -12,10 +12,11 @@ class WaveEquation(BaseEquation):
         Args:
             c: wave speed
         """
+        #print("USING MY NEW WAVE EQUATION FILE")
         super().__init__()
         self.c = c
 
-    def pde_residual(self, u_xx, u_tt):
+    def pde_residual(self, x, t, u, u_x, u_xx, u_t, u_tt):
         """
         Compute wave equation residual
         Args:
@@ -46,6 +47,8 @@ class WaveEquation(BaseEquation):
         """
         # Ensure x and t require gradients
         points = points.clone().detach().requires_grad_(True)
+        x = points[:, 0:1]
+        t = points[:, 1:2]
         u = model(points)
         
         # Compute derivatives with allow_unused=True
@@ -53,6 +56,6 @@ class WaveEquation(BaseEquation):
         u_x, u_xx, u_t, u_tt = self.compute_derivatives(points, u)
         
         # Wave equation: u_tt = c^2 * u_xx
-        residual = self.pde_residual(u_xx, u_tt)
+        residual = self.pde_residual(x, t, u, u_x, u_xx, u_t, u_tt)
         
         return torch.mean(residual ** 2)

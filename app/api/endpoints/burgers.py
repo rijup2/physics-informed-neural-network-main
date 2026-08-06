@@ -59,8 +59,7 @@ async def train_burgers(request: TrainRequest):
             log_training_progress("Burgers", epoch, loss)
         trainer.log_progress = log_progress
         
-        final_loss = trainer.train(epochs=request.epochs, lr=request.learning_rate)
-        training_time = time.time() - start_time
+        final_loss, training_time = trainer.train(epochs=request.epochs, lr=request.learning_rate)
         
         # Log training completion
         log_training_complete("Burgers", final_loss, training_time)

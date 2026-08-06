@@ -1,0 +1,32 @@
+equation:
+  x_min: -1.0
+  x_max: 1.0
+  epsilon: 1.035918e-12   
+  q: 1.602e-19            
+  ND: 1.0e16             
+  NA: 1.0e16             
+
+model:
+  hidden_layers: [50, 50, 50]
+  activation: "tanh"
+  weight_initialization: "xavier"
+  dropout: 0.0
+
+training:
+  epochs: 1000
+  learning_rate: 0.001
+  batch_size: 32
+  n_collocation: 1000
+  n_boundary: 100
+
+data:
+  n_test: 100
+  noise_level: 0.0
+  seed: 42
+  validation_split: 0.2
+
+results:
+  save_frequency: 100
+  plot_frequency: 100
+  metrics:
+    - "loss"

@@ -115,10 +115,10 @@ class BaseEquation:
         u = model(points)
         
         # Compute derivatives
-        u_x, u_xx, u_t = self.compute_derivatives(points, u)
+        u_x, u_xx, u_t, u_tt = self.compute_derivatives(points, u)
         
         # Compute residual
-        residual = self.pde_residual(x, t, u, u_x, u_xx, u_t)
+        residual = self.pde_residual(x, t, u, u_x, u_xx, u_t, u_tt)
         
         # Return mean squared residual
         return torch.mean(residual ** 2)

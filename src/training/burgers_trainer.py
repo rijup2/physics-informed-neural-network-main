@@ -14,7 +14,7 @@ class BurgersTrainer(BaseTrainer):
     """
     Trainer for Burgers' equation PINN
     """
-    def __init__(self):
+    def __init__(self, nu = 0.01):
         """Initialize the Burgers equation trainer."""
         super().__init__(
             model=BurgersPINN(),

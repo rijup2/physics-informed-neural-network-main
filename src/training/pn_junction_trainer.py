@@ -54,7 +54,7 @@ class PNJunctionTrainer(BaseTrainer):
 
         total_loss = pde_loss + bc_loss + electron_loss + hole_loss
 
-        return total_loss, pde_loss, bc_loss, electron_loss, hole_loss
+        return total_loss
 
     def train(self, epochs=1000, lr=0.001, batch_size=32):
         """Train the model."""
