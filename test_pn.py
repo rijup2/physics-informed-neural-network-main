@@ -1,4 +1,4 @@
-from src.training.pn_junction_trainer import PNJunctionTrainer
+"""from src.training.pn_junction_trainer import PNJunctionTrainer
 from src.data.boundary_conditions.bc_pn_junction import pn_boundary_condition
 import torch
 
@@ -45,4 +45,4 @@ phi_x = torch.autograd.grad(phi.sum(), x)[0]
 E = -phi_x
 
 print("E(0)= ", E[0].item())
-print("E(L)=", E[-1].item())
+print("E(L)=", E[-1].item())"""

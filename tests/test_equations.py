@@ -12,7 +12,8 @@ def calculate_derivatives(u, x, t):
     u_x = torch.autograd.grad(u.sum(), x, create_graph=True)[0]
     u_xx = torch.autograd.grad(u_x.sum(), x, create_graph=True)[0]
     u_t = torch.autograd.grad(u.sum(), t, create_graph=True)[0]
-    return u_x, u_xx, u_t
+    u_tt = torch.autograd.grad(u_t.sum(), t, create_graph=True)[0]
+    return u_x, u_xx, u_t, u_tt
 
 def test_heat_equation():
     equation = HeatEquation(alpha=0.1)
@@ -22,10 +23,10 @@ def test_heat_equation():
     u.requires_grad_(True)
     
     # Calculate derivatives
-    u_x, u_xx, u_t = calculate_derivatives(u, x, t)
+    u_x, u_xx, u_t, u_tt = calculate_derivatives(u, x, t)
     
     # Test PDE residual
-    residual = equation.pde_residual(x, t, u, u_x, u_xx, u_t)
+    residual = equation.pde_residual(u_xx, u_t)
     assert residual.shape == (10, 1)
     assert not torch.isnan(residual).any()
     assert not torch.isinf(residual).any()
@@ -38,10 +39,10 @@ def test_burgers_equation():
     u.requires_grad_(True)
     
     # Calculate derivatives
-    u_x, u_xx, u_t = calculate_derivatives(u, x, t)
+    u_x, u_xx, u_t, u_tt = calculate_derivatives(u, x, t)
     
     # Test PDE residual
-    residual = equation.pde_residual(x, t, u, u_x, u_xx, u_t)
+    residual = equation.pde_residual(u, u_x, u_xx, u_t)
     assert residual.shape == (10, 1)
     assert not torch.isnan(residual).any()
     assert not torch.isinf(residual).any()
@@ -54,10 +55,10 @@ def test_wave_equation():
     u.requires_grad_(True)
     
     # Calculate derivatives
-    u_x, u_xx, u_t = calculate_derivatives(u, x, t)
+    u_x, u_xx, u_t, u_tt = calculate_derivatives(u, x, t)
     
     # Test PDE residual
-    residual = equation.pde_residual(x, t, u, u_x, u_xx, u_t)
+    residual = equation.pde_residual(x, t, u, u_x, u_xx, u_t, u_tt)
     assert residual.shape == (10, 1)
     assert not torch.isnan(residual).any()
     assert not torch.isinf(residual).any()
