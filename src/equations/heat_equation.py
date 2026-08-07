@@ -55,11 +55,17 @@ class HeatEquation(BaseEquation):
         # Get predictions at boundaries
         u_left = u[left_boundary]
         u_right = u[right_boundary]
-        
+
+        loss = 0.0
+
         # Compute boundary condition loss
-        bc_loss = torch.mean(u_left ** 2) + torch.mean(u_right ** 2)
-        
-        return bc_loss
+        if u_left.numel()> 0:
+            loss += torch.mean(u_left**2)
+
+        if u_right.numel()> 0:
+            loss += torch.mean(u_right**2)
+
+        return loss
 
     def compute_ic_loss(self, points, u):
         """

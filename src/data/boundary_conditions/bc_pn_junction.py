@@ -9,7 +9,6 @@ def pn_boundary_condition(x):
     ni_cm3 = 1.0e10 #cm-3
     NA_cm3 = 1.0e16 #cm-3
     ND_cm3 = 1.0e16 #cm-3
-    L = 1e-6 #m
     Vbi = 0.7 #placeholder
 
     #reference concentration

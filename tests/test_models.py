@@ -119,6 +119,6 @@ def test_against_analytical():
     x = points[:,0:1]
     t = points[:,1:2]
     u_exact = torch.sin(torch.pi*x) * torch.exp(-torch.pi**2*t)
-    error = ((u_pred - u_exact)**2).mean()
+    error = ((u_pred -u_exact)**2).mean()
 
     assert error < 1e-3

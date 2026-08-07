@@ -36,24 +36,29 @@ class PNJunctionTrainer(BaseTrainer):
         
 
     def compute_loss(self, x, t=None, u_true=None):
-
         points = self.data_generator.generate_collocation_points().to(self.device)
-        x = points[:, 0:1]
-        
-        u_pred = self.model(x)
         pde_loss = self.equation.compute_pde_loss(self.model, points)
 
-        x_bc = self.x_bc
+        x = x.clone().detach().requires_grad_(True)
+        x_norm = x / self.equation.L
 
-        u_bc = self.model(x_bc)
-
-        bc_loss = self.equation.compute_bc_loss(x_bc, u_bc)
+        u_pred = self.model(x)
 
         electron_loss = self.equation.compute_electron_loss(x, u_pred)
         hole_loss = self.equation.compute_hole_loss(x, u_pred)
 
-        total_loss = pde_loss + bc_loss + electron_loss + hole_loss
+        x_bc = self.x_bc
+        u_bc = self.model(x_bc)
+        bc_loss = self.equation.compute_bc_loss(self.model, x_bc, u_bc)
 
+        total_loss = 10*pde_loss + bc_loss + electron_loss + hole_loss
+
+        if self.epoch % 100 == 0:
+            print("PDE:", pde_loss.item())
+            print("BC:", bc_loss.item())
+            print("electron:", electron_loss.item())
+            print("hole:", hole_loss.item())
+            
         return total_loss
 
     def train(self, epochs=1000, lr=0.001, batch_size=32):
@@ -96,74 +101,52 @@ class PNJunctionTrainer(BaseTrainer):
 
     def _plot_solution(self):
         print("generating PN solution plot")
+
         x = torch.linspace(0,self.equation.L,200).view(-1,1).to(self.device)
 
-        #with torch.no_grad():
-        #    pred = self.model.predict(x)
+        with torch.enable_grad():
+            x_norm = (x / self.equation.L).requires_grad_(True)
 
-        x.requires_grad_(True)
-        pred = self.model.predict(x)
+            pred = self.model.predict(x_norm)
 
-        phi = pred[:,0].cpu()
-        n = pred[:,1].cpu()
-        p = pred[:,2].cpu()
-        x = x.cpu()
+            phi_grad = pred[:,0:1]
 
+            phi_x_norm = torch.autograd.grad(
+                        phi_grad.sum(),
+                        x_norm,
+                        create_graph=False
+            )[0]
+            
+            E = -phi_x_norm / self.equation.L
 
-        #phi_c = pred[:,0:1].cpu()
-        #n_c = pred[:,1:2].cpu()
-        #p_c = pred[:,2:3].cpu()
-      
-        #rho = p_c - n_c
+            
+        phi = pred[:,0:1].detach().cpu()
+        n = pred[:,1].detach().cpu()
+        p = pred[:,2].detach().cpu()
 
-        #NA = (x < self.equation.L/2).float()
-        #ND = (x >= self.equation.L/2).float()
-
-        #rho = rho + ND - NA
-
-
-        #plt.figure(figsize=(10,6))
-        #plt.plot(x.numpy(),rho.numpy(),label="Charge density")
-        #plt.axvline(self.equation.L/2, linestyle="--", color="gray", label="Junction")
-        #plt.xlabel("Position x")
-        #plt.ylabel("Charge density")
-        #plt.legend()
-        #plt.grid(True)
-
-        #plt.savefig(os.path.join(self.plots_dir, "charge_density.png"))
-        #plt.close()
-
-        phi = pred[:,0:1]
-
-        phi_x = torch.autograd.grad(
-        phi.sum(),
-        x,
-        create_graph=False
-        )[0]
-
-        E = -phi_x / self.equation.L
+        x_plot = x.detach().cpu() * 1e6
 
         plt.figure(figsize=(10,6))
-        plt.plot(x.detach().cpu().numpy(), E.detach().cpu().numpy())
-        plt.xlabel("Position x")
-        plt.ylabel("Electric Field")
-        plt.grid(True)
-        plt.savefig(os.path.join(self.plots_dir, "electric_field.png"))
-        plt.close()
+        plt.plot(x_plot.numpy(), phi.numpy(), label="Potential")
+        plt.plot(x_plot.numpy(), n.numpy(), label="Electrons")
+        plt.plot(x_plot.numpy(), p.numpy(), label="Holes")
 
-        plt.figure(figsize=(10,6))
-
-        plt.plot(x.detach().cpu().numpy(), phi.detach().cpu().numpy(), label="Potential")
-        plt.plot(x.detach().cpu().numpy(), n.detach().cpu().numpy(), label="Electrons")
-        plt.plot(x.detach().cpu().numpy(), p.detach().cpu().numpy(), label="Holes")
-
-        plt.xlabel("Position x")
+        plt.xlabel("Position x (µm)")
         plt.ylabel("Value")
         plt.legend()
         plt.grid(True)
 
         plt.savefig(os.path.join(self.plots_dir, "solution.png"))
         plt.close()
+
+        plt.figure(figsize=(10,6))
+        plt.plot(x.detach().cpu().numpy()*1e6, E.detach().cpu().numpy())
+        plt.xlabel("Position x (µm)")
+        plt.ylabel("Electric Field")
+        plt.grid(True)
+        plt.savefig(os.path.join(self.plots_dir, "electric_field.png"))
+        plt.close()
+
 
 
 

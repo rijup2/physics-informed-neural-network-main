@@ -26,6 +26,7 @@ class BaseTrainer(ABC):
         self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
         self.model.to(self.device)
         self.loss_history = []
+        self.epoch = 0
 
     """@abstractmethod
     def compute_loss(self, points, u_true=None):
@@ -75,6 +76,7 @@ class BaseTrainer(ABC):
         start_time = time.time()
         self.model.train()
         for epoch in range(epochs):
+            self.epoch = epoch
             self.optimizer.zero_grad()
             
             # Generate collocation points
