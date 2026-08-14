@@ -2,10 +2,14 @@ import torch
 from .base_equation import BaseEquation
 from src.data.boundary_conditions.bc_pn_junction import pn_boundary_condition
 
+#deepseek app
+#2 slides of code
+#process
+#detailed as possible
+#assume not many people have physics background
 class PNJunctionEquation(BaseEquation):
     def __init__(self, epsilon):
         super().__init__()
-        #permitivity
         self.epsilon = epsilon
         self.q = 1.602E-19
         self.L = 1e-6
@@ -48,20 +52,15 @@ class PNJunctionEquation(BaseEquation):
             torch.zeros_like(x)
         )
         #non-dimensionalized charge density
-        rho = (p - n + ND - NA)
+        rho = p - n + ND - NA
 
         phi_x, phi_xx = self.compute_spatial_derivatives(points_norm, phi)
 
         residual = self.pde_residual(rho, phi_xx)
 
-        #print("rho mean:", rho.mean())
-        #print("rho min/max:", rho.min(), rho.max())
-        #print("phi_xx:", phi_xx.abs().mean())
-        #print("pde residual:", residual.abs().mean())
         Nref = 1e16
         #print("charge term:", ((self.q*Nref/self.epsilon)*rho).abs().mean())
         coefficient = (self.q * Nref * self.L**2) / self.epsilon
-
 
         loss = torch.mean((residual)**2)
         return loss
@@ -144,9 +143,14 @@ class PNJunctionEquation(BaseEquation):
         )[0]
 
         Jn_x = Jn_x_norm / self.L
-
+        
         #if current is constant, then this value goes to 0
-        return torch.mean((Jn_x/1e25)**2)     
+        return torch.mean((Jn_x/1e25)**2)  
+        #Jn_x_scale = self.mu_n * 1.0 / (self.L ** 2)
+
+        #return torch.mean((Jn_x / Jn_x_scale) ** 2)
+        #return torch.mean(Jn_x_norm**2) + torch.mean(Jn**2) 
+        
 
 
     def compute_hole_loss(self, x, u):
@@ -160,7 +164,7 @@ class PNJunctionEquation(BaseEquation):
         phi = u[:,0:1]
         phi_x_norm = torch.autograd.grad(phi.sum(),x,create_graph=True)[0]
         phi_x = phi_x_norm /self.L
-               
+        
         E = -phi_x
         #hole current
         Jp = self.mu_p * p * E - self.D_p * p_x
@@ -172,4 +176,10 @@ class PNJunctionEquation(BaseEquation):
 
         Jp_x = Jp_x_norm / self.L
 
+        #print("Jp_x mean:", Jp_x.abs().mean().item())
+        #print("Jp_x max:", Jp_x.abs().max().item())
+
+        #Jp_x_scale = self.mu_p * 1.0 / (self.L ** 2)
+
+        #return torch.mean((Jp_x / Jp_x_scale) ** 2)
         return torch.mean((Jp_x/1e25)**2)

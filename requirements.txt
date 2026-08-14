@@ -7,3 +7,6 @@ matplotlib
 pyyaml
 pytest
 optuna
+streamlit
+plotly
+requests

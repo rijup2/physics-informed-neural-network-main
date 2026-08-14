@@ -37,19 +37,19 @@ class PNJunctionTrainer(BaseTrainer):
 
     def compute_loss(self, x, t=None, u_true=None):
         points = self.data_generator.generate_collocation_points().to(self.device)
-        pde_loss = self.equation.compute_pde_loss(self.model, points)
 
         x = x.clone().detach().requires_grad_(True)
         x_norm = x / self.equation.L
 
         u_pred = self.model(x)
 
-        electron_loss = self.equation.compute_electron_loss(x, u_pred)
-        hole_loss = self.equation.compute_hole_loss(x, u_pred)
-
         x_bc = self.x_bc
         u_bc = self.model(x_bc)
+
         bc_loss = self.equation.compute_bc_loss(self.model, x_bc, u_bc)
+        pde_loss = self.equation.compute_pde_loss(self.model, points)
+        electron_loss = self.equation.compute_electron_loss(x, u_pred)
+        hole_loss = self.equation.compute_hole_loss(x, u_pred)
 
         total_loss = 10*pde_loss + bc_loss + electron_loss + hole_loss
 
@@ -99,7 +99,7 @@ class PNJunctionTrainer(BaseTrainer):
         plt.savefig(os.path.join(self.plots_dir, 'loss_curve.png'))
         plt.close()
 
-    def _plot_solution(self):
+    """def _plot_solution(self):
         print("generating PN solution plot")
 
         x = torch.linspace(0,self.equation.L,200).view(-1,1).to(self.device)
@@ -145,6 +145,228 @@ class PNJunctionTrainer(BaseTrainer):
         plt.ylabel("Electric Field")
         plt.grid(True)
         plt.savefig(os.path.join(self.plots_dir, "electric_field.png"))
+        plt.close()"""
+
+    def _plot_solution(self):
+        print("generating PN solution plot")
+
+        x = torch.linspace(
+            0,
+            self.equation.L,
+            200
+        ).view(-1, 1).to(self.device)
+
+        with torch.enable_grad():
+            x_norm = (x / self.equation.L).requires_grad_(True)
+
+            pred = self.model.predict(x_norm)
+
+            # Network outputs
+            phi = pred[:, 0:1]
+            n = pred[:, 1:2]
+            p = pred[:, 2:3]
+
+            phi_x_norm = torch.autograd.grad(
+                phi.sum(),
+                x_norm,
+                create_graph=True
+            )[0]
+
+            phi_x = phi_x_norm / self.equation.L
+
+            # Electric field
+            E = -phi_x
+
+            phi_xx_norm = torch.autograd.grad(
+                phi_x_norm.sum(),
+                x_norm,
+                create_graph=False
+            )[0]
+
+            phi_xx = phi_xx_norm / (self.equation.L ** 2)
+
+            NA = torch.where(
+                x < self.equation.L / 2,
+                torch.ones_like(x),
+                torch.zeros_like(x)
+            )
+
+            ND = torch.where(
+                x >= self.equation.L / 2,
+                torch.ones_like(x),
+                torch.zeros_like(x)
+            )
+
+            rho = p - n + ND - NA
+
+            Nref = 1e16
+            Vref = 1.0
+
+            coefficient = (
+                self.equation.q
+                * Nref
+                * self.equation.L**2
+                / (self.equation.epsilon * Vref)
+            )
+
+            phi_xx_expected = -coefficient * rho
+
+        x_plot = x.detach().cpu() * 1e6
+
+        phi = phi.detach().cpu()
+        n = n.detach().cpu()
+        p = p.detach().cpu()
+
+        E = E.detach().cpu()
+
+        # Use dimensionless second derivative for comparison
+        phi_xx_norm = phi_xx_norm.detach().cpu()
+        rho = rho.detach().cpu()
+        phi_xx_expected = phi_xx_expected.detach().cpu()
+
+        NA = NA.detach().cpu()
+        ND = ND.detach().cpu()
+    
+        plt.figure(figsize=(10, 6))
+
+        plt.plot(
+            x_plot.numpy(),
+            phi.numpy(),
+            label="Potential"
+        )
+
+        plt.plot(
+            x_plot.numpy(),
+           n.numpy(),
+            label="Electrons"
+        )
+
+        plt.plot(
+            x_plot.numpy(),
+            p.numpy(),
+            label="Holes"
+        )
+
+        plt.xlabel("Position x (µm)")
+        plt.ylabel("Value")
+        plt.legend()
+        plt.grid(True)
+
+        plt.savefig(
+            os.path.join(self.plots_dir, "solution.png")
+        )
+        plt.close()
+
+        plt.figure(figsize=(10, 6))
+
+        plt.plot(
+            x_plot.numpy(),
+            E.numpy()
+        )
+
+        plt.xlabel("Position x (µm)")
+        plt.ylabel("Electric Field")
+        plt.grid(True)
+
+        plt.savefig(
+            os.path.join(self.plots_dir, "electric_field.png")
+        )
+        plt.close()
+
+        plt.figure(figsize=(10, 6))
+
+        plt.plot(
+            x_plot.numpy(),
+            rho.numpy(),
+            label=r"$\rho = p-n+N_D-N_A$"
+        )
+
+        plt.plot(
+            x_plot.numpy(),
+            (ND - NA).numpy(),
+            "--",
+            label=r"$N_D-N_A$"
+        )
+
+        plt.plot(
+            x_plot.numpy(),
+            (p - n).numpy(),
+            "--",
+            label=r"$p-n$"
+        )
+
+        plt.axvline(
+            self.equation.L / 2 * 1e6,
+            linestyle=":",
+            label="PN junction"
+        )
+
+        plt.xlabel("Position x (µm)")
+        plt.ylabel("Normalized charge density")
+        plt.legend()
+        plt.grid(True)
+
+        plt.savefig(
+            os.path.join(self.plots_dir, "charge_density.png")
+        )
+        plt.close()
+
+        plt.figure(figsize=(10, 6))
+
+        plt.plot(
+            x_plot.numpy(),
+            phi_xx_norm.numpy(),
+            label=r"Learned $\phi_{xx}$"
+        )
+
+        plt.plot(
+            x_plot.numpy(),
+            phi_xx_expected.numpy(),
+            "--",
+            label=r"Poisson $-C\rho$"
+        )
+
+        plt.axvline(
+            self.equation.L / 2 * 1e6,
+            linestyle=":",
+            label="PN junction"
+        )
+
+        plt.xlabel("Position x (µm)")
+        plt.ylabel(r"Dimensionless $\phi_{xx}$")
+        plt.legend()
+        plt.grid(True)
+
+        plt.savefig(
+            os.path.join(self.plots_dir, "potential_curvature.png")
+        )
+        plt.close()
+
+        plt.figure(figsize=(10, 6))
+
+        poisson_residual = phi_xx_norm + coefficient * rho
+
+        plt.plot(
+            x_plot.numpy(),
+            poisson_residual.detach().cpu().numpy(),
+            label="Poisson residual"
+        )   
+
+        plt.axhline(0, linestyle="--")
+        plt.axvline(
+            self.equation.L / 2 * 1e6,
+            linestyle=":",
+            label="PN junction"
+        )
+
+        plt.xlabel("Position x (µm)")
+        plt.ylabel("Poisson residual")
+        plt.legend()
+        plt.grid(True)
+
+        plt.savefig(
+            os.path.join(self.plots_dir, "poisson_residual.png")
+        )
         plt.close()
 
 
