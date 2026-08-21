@@ -7,7 +7,6 @@ class PNPINN(BasePINN):
         super(PNPINN, self).__init__(layers=[1, 50, 50, 50, 3])  # Input: (x, t), Output: u
 
     def forward(self, x):
-        #input normalization
         x_norm = x
         for layer in self.layers[:-1]:
             x_norm = torch.tanh(layer(x_norm))

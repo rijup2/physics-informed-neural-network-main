@@ -38,20 +38,20 @@ class PNJunctionTrainer(BaseTrainer):
     def compute_loss(self, x, t=None, u_true=None):
         points = self.data_generator.generate_collocation_points().to(self.device)
 
-        x = x.clone().detach().requires_grad_(True)
-        x_norm = x / self.equation.L
+        x_norm = points / self.equation.L   # normalized coordinates
+        x_norm.requires_grad_(True)
 
-        u_pred = self.model(x)
+        u_pred = self.model(x_norm)
 
         x_bc = self.x_bc
-        u_bc = self.model(x_bc)
+        u_bc = self.model(x_bc/self.equation.L)
 
         bc_loss = self.equation.compute_bc_loss(self.model, x_bc, u_bc)
         pde_loss = self.equation.compute_pde_loss(self.model, points)
-        electron_loss = self.equation.compute_electron_loss(x, u_pred)
-        hole_loss = self.equation.compute_hole_loss(x, u_pred)
+        electron_loss = self.equation.compute_electron_loss(x_norm, u_pred)
+        hole_loss = self.equation.compute_hole_loss(x_norm, u_pred)
 
-        total_loss = 10*pde_loss + bc_loss + electron_loss + hole_loss
+        total_loss = pde_loss + bc_loss + 1e-10 * electron_loss + 1e-10 * hole_loss
 
         if self.epoch % 100 == 0:
             print("PDE:", pde_loss.item())
